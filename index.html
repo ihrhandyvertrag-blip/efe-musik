@@ -883,13 +883,11 @@ async function getStreamCandidates(videoId) {
       const data = await fetchWithTimeout(url, 5000, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
-          url: `https://www.youtube.com/watch?v=${videoId}`,
-          downloadMode: 'audio',
-          audioFormat: 'mp3',
-          alwaysProxy: true,
-          filenameStyle: 'basic'
-        })
+       body: JSON.stringify({
+  url: `https://www.youtube.com/watch?v=${videoId}`,
+  downloadMode: 'audio',
+  audioFormat: 'mp3'
+})
       });
       if (data && data.url) {
         add(data.url, 256000, 'audio', 'cobalt-custom');

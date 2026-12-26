@@ -876,6 +876,33 @@ async function getStreamCandidates(videoId) {
     return [{ url: `https://api.audius.co/v1/tracks/${id}/stream?app_name=MusikApp`, bitrate: 320000, codec: 'mp3', source: 'audius' }];
   }
 
+  // 1. Custom Cobalt ZUERST — sofort returnen wenn er klappt
+  if (state.cobaltUrl && state.cobaltUrl.trim()) {
+    try {
+      const url = state.cobaltUrl.trim().replace(/\/+$/, '');
+      const data = await fetchWithTimeout(url, 5000, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          url: `https://www.youtube.com/watch?v=${videoId}`,
+          downloadMode: 'audio',
+          audioFormat: 'mp3',
+          alwaysProxy: true,
+          filenameStyle: 'basic'
+        })
+      });
+      if (data && data.url) {
+        add(data.url, 256000, 'audio', 'cobalt-custom');
+        return candidates;
+      }
+      if (data && data.status === 'picker' && data.picker && data.picker.length) {
+        add(data.picker[0].url, 256000, 'audio', 'cobalt-custom');
+        return candidates;
+      }
+    } catch (e) {}
+  }
+
+  // 2. Fallback: parallel (Piped / Invidious / public Cobalt)
   const [cobaltResult, pipedResult, invResult] = await Promise.allSettled([
     getCobaltStream(videoId),
     raceFetch(`/streams/${videoId}`, orderedServers(cachedPiped, PIPED_SERVERS), 1300, 4),
@@ -885,7 +912,6 @@ async function getStreamCandidates(videoId) {
   if (cobaltResult.status === 'fulfilled' && cobaltResult.value) {
     add(cobaltResult.value.url, 256000, 'audio', 'cobalt-custom');
   }
-
   if (pipedResult.status === 'fulfilled') {
     const { base, data } = pipedResult.value;
     const streams = (data.audioStreams || []).slice();
@@ -897,7 +923,6 @@ async function getStreamCandidates(videoId) {
     }
     if (streams.length) rememberPiped(base);
   }
-
   if (invResult.status === 'fulfilled') {
     const { base, data } = invResult.value;
     const formats = (data.adaptiveFormats || []).filter(f => (f.type || '').startsWith('audio/'));

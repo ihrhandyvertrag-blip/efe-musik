@@ -877,17 +877,46 @@ async function getStreamCandidates(videoId) {
   }
 
   // 1. Custom Cobalt ZUERST — sofort returnen wenn er klappt
-  if (state.cobaltUrl && state.cobaltUrl.trim()) {
-    try {
-      const url = state.cobaltUrl.trim().replace(/\/+$/, '');
-      const data = await fetchWithTimeout(url, 5000, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-       body: JSON.stringify({
-  url: `https://www.youtube.com/watch?v=${videoId}`,
-  downloadMode: 'audio',
-  audioFormat: 'mp3'
-})
+ if (state.cobaltUrl && state.cobaltUrl.trim()) {
+  try {
+    const url = state.cobaltUrl.trim().replace(/\/+$/, '');
+    const data = await fetchWithTimeout(url, 5000, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        url: `https://www.youtube.com/watch?v=${videoId}`,
+        downloadMode: 'audio',
+        audioFormat: 'mp3'
+      })
+    });
+    if (data && data.url) {
+      // Blob-Workaround: Cobalt-Tunnel liefert keinen Content-Type
+      try {
+        const audioRes = await fetch(data.url);
+        if (audioRes.ok) {
+          const rawBlob = await audioRes.blob();
+          if (rawBlob.size > 5000) {
+            const typedBlob = new Blob([rawBlob], { type: 'audio/mpeg' });
+            const blobUrl = URL.createObjectURL(typedBlob);
+            if (window.__lastBlobUrl) URL.revokeObjectURL(window.__lastBlobUrl);
+            window.__lastBlobUrl = blobUrl;
+            add(blobUrl, 256000, 'audio', 'cobalt-blob');
+            return candidates;
+          }
+        }
+      } catch (blobErr) {
+        console.warn('Blob-Fetch fehlgeschlagen:', blobErr);
+      }
+      // Fallback: Tunnel-URL direkt
+      add(data.url, 256000, 'audio', 'cobalt-tunnel');
+      return candidates;
+    }
+    if (data && data.status === 'picker' && data.picker && data.picker.length) {
+      add(data.picker[0].url, 256000, 'audio', 'cobalt-custom');
+      return candidates;
+    }
+  } catch (e) {}
+}
       });
       if (data && data.url) {
         add(data.url, 256000, 'audio', 'cobalt-custom');

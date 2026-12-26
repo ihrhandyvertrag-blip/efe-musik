@@ -1201,7 +1201,7 @@ async function playTrack(track, queue, index) {
 
   setPlayerLoading('Lade Stream…');
   let candidates = [];
- try { candidates = await Promise.race([getStreamCandidates(track.videoId), new Promise(r => setTimeout(() => r([]), state.cobaltUrl ? 15000 : 4000))]); } catch (e) {}
+ try { candidates = await Promise.race([getStreamCandidates(track.videoId), new Promise(r => setTimeout(() => r([]), state.cobaltUrl ? 30000 : 4000))]); } catch (e) {}
   if (cancelled()) return;
 
   const toTry = [];

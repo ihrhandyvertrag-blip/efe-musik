@@ -541,7 +541,7 @@
   const reqBody = {
     url: `https://www.youtube.com/watch?v=${videoId}`,
     downloadMode: 'audio',
-    audioFormat: 'mp3'
+    audioFormat: 'best'
   };
   const res = await fetch(state.cobaltUrl, {
     method: 'POST',
